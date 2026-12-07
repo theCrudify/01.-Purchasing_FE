@@ -4,14 +4,10 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import {
   ArrowLeft,
-  Building2,
   CheckCircle2,
-  CreditCard,
   Edit3,
   Eye,
-  FileText,
   Info,
-  Paperclip,
   Printer,
   Receipt,
   Save,
@@ -42,11 +38,13 @@ import {
   Textarea,
   fmtDate,
   fmtMoney,
+  statusLabel,
 } from '@/components/ui'
 import { api, patch, post } from '@/lib/api'
 import { useAreaHref } from '@/lib/area-href'
 import { useMe } from '@/lib/me'
 import { DocumentPrintView } from './document-print'
+import { LifecycleStepper, NextSteps, QuotationComparison, RelatedDocuments, SourceBanner, LineProgress } from './document/flow'
 
 export type WorkbenchModule =
   | 'PR'
@@ -82,144 +80,144 @@ const MODULE_META: Record<
     apiPath: '/pr',
     listHref: '/purchasing/pr',
     titleNew: 'Add Purchase Request (PR)',
-    titleDetail: 'Detail & Edit Purchase Request (PR)',
+    titleDetail: 'Purchase Request (PR)',
     subtitle:
-      'Form permintaan pembelian lengkap dengan Requester Card (NIK & Department), Classification, 9-kolom Item Detail/Purpose, Lampiran PDF, dan 6-Level Approval.',
+      'Ajukan kebutuhan barang/jasa. Setelah disetujui, PR diproses Purchasing menjadi RFQ (tender) atau langsung PO.',
   },
   PR_RAW: {
     docType: 'PR',
     apiPath: '/pr',
     listHref: '/purchasing/pr-raw-material',
     titleNew: 'Add Purchase Request — Raw Material',
-    titleDetail: 'Detail & Edit PR Raw Material',
+    titleDetail: 'PR Raw Material',
     subtitle:
-      'Form pengadaan bahan baku produksi (SAP / Inventory) dengan 10 kolom: Item No., Description, ETA Plant, ETA Jakarta, Purchase Qty & UoM, Inventory Qty & UoM, dan Division.',
+      'Ajukan kebutuhan bahan baku produksi lengkap dengan jadwal ETA dan kuantitas inventori. Setelah disetujui, diproses menjadi PO.',
   },
   RFQ: {
     docType: 'RFQ',
     apiPath: '/rfq',
     listHref: '/purchasing/rfq',
     titleNew: 'Add Request for Quotation (RFQ)',
-    titleDetail: 'Detail & Edit Request for Quotation (RFQ)',
+    titleDetail: 'Request for Quotation (RFQ)',
     subtitle:
-      'Dokumen undangan penawaran harga ke rekanan dengan spesifikasi teknis, batas waktu penawaran (Submission Deadline), metode evaluasi, dan daftar vendor.',
+      'Undang beberapa vendor untuk mengajukan penawaran sebelum batas waktu. Penawaran yang masuk dibandingkan di menu Vendor Quotations.',
   },
   QUO: {
     docType: 'QUO',
     apiPath: '/quotations',
     listHref: '/purchasing/quotations',
     titleNew: 'Add Vendor Quotation (QUO)',
-    titleDetail: 'Detail & Edit Vendor Quotation (QUO)',
+    titleDetail: 'Vendor Quotation (QUO)',
     subtitle:
-      'Pencatatan penawaran harga dari vendor berdasarkan RFQ, masa berlaku harga (Validity), termin pembayaran & pengiriman, lead time, serta diskon per baris.',
+      'Catat penawaran vendor atas sebuah RFQ: harga, diskon, lead time, dan masa berlaku. Penawaran terpilih dilanjutkan ke Kontrak atau PO.',
   },
   CTR: {
     docType: 'CTR',
     apiPath: '/contracts',
     listHref: '/purchasing/contracts',
     titleNew: 'Add Purchase Contract (CTR)',
-    titleDetail: 'Detail & Edit Purchase Contract (CTR)',
+    titleDetail: 'Purchase Contract (CTR)',
     subtitle:
-      'Kontrak payung pengadaan (Blanket Quantity / Value Agreement) dengan periode berlaku, nilai komitmen target, termin komersial, dan harga satuan terkontrak.',
+      'Kontrak payung dengan vendor (berbasis kuantitas atau nilai) untuk periode tertentu. PO dapat diterbitkan sebagai release dari kontrak ini.',
   },
   PO: {
     docType: 'PO',
     apiPath: '/po',
     listHref: '/purchasing/po',
     titleNew: 'Add Purchase Order (PO)',
-    titleDetail: 'Detail & Edit Purchase Order (PO)',
+    titleDetail: 'Purchase Order (PO)',
     subtitle:
-      'Surat Pesanan Pembelian resmi ke vendor dengan rincian pengiriman, gudang tujuan, diskon item, ongkos kirim (Freight), PPN, Terbilang, dan matriks persetujuan.',
+      'Pesanan pembelian resmi ke vendor. Setelah disetujui, barang diterima melalui Goods Receipt dan ditagih melalui AP Invoice.',
   },
   GR: {
     docType: 'GR',
     apiPath: '/gr',
     listHref: '/purchasing/gr',
     titleNew: 'Add Goods Receipt / BAST (GR)',
-    titleDetail: 'Detail & Edit Goods Receipt (GR)',
+    titleDetail: 'Goods Receipt (GR)',
     subtitle:
-      'Penerimaan barang gudang & pemeriksaan QC atas Purchase Order lengkap dengan Nomor Surat Jalan, Pelat Kendaraan, Nama Supir, Qty Diterima, Qty Lolos QC, dan Qty Reject.',
+      'Catat penerimaan barang atas PO beserta hasil pemeriksaan (diterima / ditolak). GR menjadi dasar pencocokan AP Invoice.',
   },
   CA: {
     docType: 'CA',
     apiPath: '/cash-advances',
     listHref: '/finance/cash-advances',
     titleNew: 'Add Cash Advance Request (CA)',
-    titleDetail: 'Detail & Edit Cash Advance (CA)',
+    titleDetail: 'Cash Advance (CA)',
     subtitle:
-      'Permohonan uang muka operasional karyawan lengkap dengan NIK, Type of Transaction, Paid To, 6 kolom rincian biaya (Category, Account Name, G/L Account Code, Description, Date, Amount), Terbilang, dan 6-Role Approval.',
+      'Ajukan uang muka untuk kebutuhan operasional. Setelah dicairkan, wajib dipertanggungjawabkan melalui Settlement.',
   },
   STL: {
     docType: 'STL',
     apiPath: '/settlements',
     listHref: '/finance/settlements',
     titleNew: 'Add Cash Advance Settlement (STL)',
-    titleDetail: 'Detail & Edit Settlement (STL)',
+    titleDetail: 'Settlement (STL)',
     subtitle:
-      'Pertanggungjawaban realisasi Cash Advance dengan Kartu Info CA Interaktif, Control Account, Account Bank Transfer, rincian pengeluaran aktual, serta kalkulasi Selisih (Refund / Top-up).',
+      'Pertanggungjawabkan pemakaian Cash Advance. Selisih dengan uang muka dihitung otomatis sebagai pengembalian atau kekurangan bayar.',
   },
   RMB: {
     docType: 'RMB',
     apiPath: '/reimbursements',
     listHref: '/finance/reimbursements',
     titleNew: 'Add Reimbursement Claim (RMB)',
-    titleDetail: 'Detail & Edit Reimbursement (RMB)',
+    titleDetail: 'Reimbursement (RMB)',
     subtitle:
-      'Klaim penggantian biaya operasional (Voucher Reimbursement) dengan Pay To, Reference Doc (No. Invoice/Kwitansi), Type of Transaction, tabel biaya G/L Account (COA), dan 6-Role Approval.',
+      'Klaim penggantian biaya yang sudah Anda bayarkan terlebih dulu, lengkap dengan bukti. Setelah disetujui, dibayar melalui Outgoing Payment.',
   },
   INV: {
     docType: 'INV',
     apiPath: '/ap-invoices',
     listHref: '/finance/ap-invoices',
     titleNew: 'Create AP Invoice (INV)',
-    titleDetail: 'Detail & Edit AP Invoice (INV)',
+    titleDetail: 'AP Invoice (INV)',
     subtitle:
-      'Tagihan vendor (AP Invoice) 2-kolom dengan No. Invoice Vendor, Nomor Faktur Pajak, Referensi PO, kalkulasi DPP PPN, Tarif PPN, DPP PPh, Tarif PPh (Withholding Tax), Kurs Pajak KMK, dan Preview Lampiran PDF.',
+      'Catat tagihan vendor beserta Faktur Pajak, PPN, dan PPh. Invoice yang disetujui dibayar melalui Outgoing Payment.',
   },
   OPAP: {
     docType: 'PAY',
     apiPath: '/payments',
     listHref: '/finance/outgoing-ap',
     titleNew: 'Add Outgoing Payment — AP Invoice (OPAP)',
-    titleDetail: 'Detail & Edit Outgoing Payment AP Invoice (OPAP)',
+    titleDetail: 'Outgoing Payment AP Invoice (OPAP)',
     subtitle:
-      'Voucher pembayaran tagihan vendor (OVPM) lengkap dengan Beneficiary Bank / Swift / IBAN / NPWP, G/L Bank Account (MUFG / BCA), Tabel Alokasi Faktur, Preview Jurnal Debit/Kredit, dan 6-Role Sign-off.',
+      'Bayar AP Invoice yang sudah disetujui ke rekening vendor. Pembayaran memerlukan persetujuan sebelum dirilis ke bank.',
   },
   OPCA: {
     docType: 'PAY',
     apiPath: '/payments',
     listHref: '/finance/outgoing-ca',
     titleNew: 'Add Outgoing Payment — Cash Advance (OPCA)',
-    titleDetail: 'Detail & Edit Outgoing Cash Advance (OPCA)',
+    titleDetail: 'Outgoing Cash Advance (OPCA)',
     subtitle:
-      'Voucher pencairan uang muka (OVPM Cash Advance) dengan pemilihan dokumen CA, Requester, Pay To, Remittance Request Amount, Account Bank Transfer, Control Account, dan Tabel Rincian G/L Biaya CA.',
+      'Cairkan Cash Advance yang sudah disetujui ke rekening karyawan.',
   },
   OPRMB: {
     docType: 'PAY',
     apiPath: '/payments',
     listHref: '/finance/outgoing-reimbursement',
     titleNew: 'Add Outgoing Payment — Reimbursement',
-    titleDetail: 'Detail & Edit Outgoing Reimbursement',
+    titleDetail: 'Outgoing Reimbursement',
     subtitle:
-      'Voucher pembayaran klaim reimbursement (OVPM Reimbursement) dengan pemilihan dokumen RMB, Pay To, Transfer Date, Account Bank Transfer, Control Account, dan Tabel Rincian G/L Biaya Reimbursement.',
+      'Bayar klaim Reimbursement yang sudah disetujui ke rekening penerima.',
   },
   ARI: {
     docType: 'ARI',
     apiPath: '/ar-invoices',
     listHref: '/finance/ar-invoices',
     titleNew: 'Create AR Invoice (ARI)',
-    titleDetail: 'Detail & Edit AR Invoice (ARI)',
+    titleDetail: 'AR Invoice (ARI)',
     subtitle:
-      'Faktur penjualan pelanggan (AR Invoice — Item / Service Mode) dengan 22 atribut header (Card Code/Name, Customer PO, Commercial & Tax Invoice, Transport/Shipping/Track, UDF1/UDF2) dan 12 kolom baris.',
+      'Terbitkan tagihan penjualan ke pelanggan untuk barang atau jasa.',
   },
   SVR: {
     docType: 'SVR',
     apiPath: '/verifications',
     listHref: '/vendors/verifications',
     titleNew: 'Add Supplier Verification (SVR)',
-    titleDetail: 'Detail & Edit Supplier Verification (SVR)',
+    titleDetail: 'Supplier Verification (SVR)',
     subtitle:
-      'Dokumen verifikasi kelayakan legalitas, pajak (NPWP/PKP/NIB), rekening bank (MUFG Remittance), dan kepatuhan rekanan.',
+      'Verifikasi kelengkapan legalitas, pajak, dan rekening bank vendor sebelum vendor dapat bertransaksi.',
   },
 }
 
@@ -313,11 +311,7 @@ export function DocumentWorkbench({
     title: '',
     docDate: new Date().toISOString().slice(0, 10),
     requiredDate: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
-    requesterUserId: null as number | null,
     requesterName: '',
-    requesterNik: 'EMP-0001',
-    requesterEmail: '',
-    requesterJobTitle: 'Staff / Officer',
     departmentId: null as number | null,
     departmentLabel: '',
     purchaseClassId: null as number | null,
@@ -359,6 +353,10 @@ export function DocumentWorkbench({
     freightAmount: '0',
     poId: '',
     poLabel: '',
+    quotationId: '',
+    quotationLabel: '',
+    contractId: '',
+    contractLabel: '',
     receiptKind: 'RECEIPT',
     receivedDate: new Date().toISOString().slice(0, 10),
     deliveryNoteNo: '',
@@ -433,19 +431,6 @@ export function DocumentWorkbench({
     virtualAccountNo: '',
     // SVR
     requestType: 'ONBOARDING',
-    // Multi-level Approval Sign-off Matrix (Expressiv 6-Role Searchable User Pickers)
-    preparedByUserId: null as number | null,
-    preparedByName: '',
-    checkedByUserId: null as number | null,
-    checkedByName: 'Budi Santoso (Section Head)',
-    acknowledgedByUserId: null as number | null,
-    acknowledgedByName: 'Siti Rahma (Department Manager)',
-    approvedByUserId: null as number | null,
-    approvedByName: 'Hiroshi Tanaka (Division Director)',
-    receivedByUserId: null as number | null,
-    receivedByName: 'Andi Pratama (Finance & Accounting Verification)',
-    closedByUserId: null as number | null,
-    closedByName: 'Rina Kusuma (Treasury & Settlement Control)',
   })
 
   type LineItem = {
@@ -487,6 +472,15 @@ export function DocumentWorkbench({
     expenseDate: string
     vatCode: string
     whtLiable: 'Yes' | 'No'
+    // where the line came from (kept so the API can link and check remaining quantities)
+    prLineId: number | null
+    rfqLineId: number | null
+    quotationLineId: number | null
+    contractLineId: number | null
+    poLineId: number | null
+    // read-only progress from the API: PR = ordered, PO = received
+    doneQty?: string
+    openQty?: string
   }
 
   const emptyLine = (): LineItem => ({
@@ -521,6 +515,11 @@ export function DocumentWorkbench({
     expenseDate: new Date().toISOString().slice(0, 10),
     vatCode: 'PPN11',
     whtLiable: 'No',
+    prLineId: null,
+    rfqLineId: null,
+    quotationLineId: null,
+    contractLineId: null,
+    poLineId: null,
   })
 
   const [lines, setLines] = useState<LineItem[]>([emptyLine()])
@@ -575,14 +574,14 @@ export function DocumentWorkbench({
             : f.billToAddress,
           beneficiaryName: primaryBank?.accountHolderName ?? v.legalName ?? f.beneficiaryName,
           beneficiaryAccountNo: primaryBank?.accountNo ?? f.beneficiaryAccountNo,
-          beneficiaryBankName: primaryBank?.bankName ?? 'MUFG Bank, Ltd.',
-          beneficiaryBranch: primaryBank?.branchName ?? 'KCU Jakarta',
-          beneficiarySwift: primaryBank?.swiftCode ?? 'BOTKIDJX',
-          beneficiaryIban: primaryBank?.iban ?? 'ID01BOTK710008812345',
+          beneficiaryBankName: primaryBank?.bankName ?? '',
+          beneficiaryBranch: primaryBank?.branchName ?? '',
+          beneficiarySwift: primaryBank?.swiftCode ?? '',
+          beneficiaryIban: primaryBank?.iban ?? '',
           beneficiaryCountry: primaryBank?.beneficiaryCountry ?? 'ID',
           beneficiaryCity: primaryBank?.beneficiaryCity ?? 'Bekasi',
           beneficiaryAddress: primaryBank?.beneficiaryAddress ?? primaryAddr?.line1 ?? '',
-          beneficiaryBankAddress: primaryBank?.bankAddress ?? 'Jl. Jend. Sudirman, Jakarta',
+          beneficiaryBankAddress: primaryBank?.bankAddress ?? '',
           beneficiaryCitizenship: primaryBank?.citizenship ?? 'RESIDENT',
         }))
       })
@@ -644,8 +643,7 @@ export function DocumentWorkbench({
       title: doc.title ?? '',
       docDate: doc.docDate ? String(doc.docDate).slice(0, 10) : f.docDate,
       requiredDate: det.RequiredDate ? String(det.RequiredDate).slice(0, 10) : f.requiredDate,
-      requesterName: doc.ownerName || me?.displayName || 'System Administrator',
-      requesterNik: det.EmployeeNo ?? 'EMP-0001',
+      requesterName: doc.ownerName ?? '',
       departmentId: det.DepartmentId ?? f.departmentId,
       departmentLabel: det.DepartmentName ?? f.departmentLabel,
       purchaseClassId: det.PurchaseClassId ?? (module === 'PR_RAW' ? rawMatClassId : f.purchaseClassId),
@@ -685,6 +683,10 @@ export function DocumentWorkbench({
       freightAmount: String(det.FreightAmount ?? '0'),
       poId: det.PoPublicId ?? f.poId,
       poLabel: det.PoDocNo ?? f.poLabel,
+      quotationId: det.QuotationPublicId ?? '',
+      quotationLabel: det.QuotationDocNo ?? '',
+      contractId: det.ContractPublicId ?? '',
+      contractLabel: det.ContractDocNo ?? '',
       receiptKind: det.ReceiptKind ?? f.receiptKind,
       receivedDate: det.ReceivedDate ? String(det.ReceivedDate).slice(0, 10) : f.receivedDate,
       deliveryNoteNo: det.DeliveryNoteNo ?? '',
@@ -723,7 +725,6 @@ export function DocumentWorkbench({
       amountApplied: String(doc.totalAmount ?? '0'),
       bankReference: det.BankReference ?? '',
       requestType: det.RequestType ?? f.requestType,
-      preparedByName: doc.ownerName || me?.displayName || 'System Administrator',
     }))
 
     if (rawLines.length > 0) {
@@ -741,6 +742,13 @@ export function DocumentWorkbench({
           let div = 'PROD-01'
           let expCat = 'OPER'
 
+          // raw material: division and inventory UoM travel in the line detail ("Div: X · Inv UoM: Y")
+          if (module === 'PR_RAW' && ln.specification) {
+            const m1 = /Div: ([^·]+)/.exec(ln.specification), m2 = /Inv UoM: (\S+)/.exec(ln.specification)
+            if (m1) div = m1[1]!.trim()
+            if (m2) invU = m2[1]!
+            spec = ''
+          }
           for (const p of parts.slice(1)) {
             if (p.startsWith('Spec:')) spec = p.replace('Spec:', '').trim()
             else if (p.startsWith('Purpose:')) purp = p.replace('Purpose:', '').trim()
@@ -787,6 +795,17 @@ export function DocumentWorkbench({
             costCenterId: ln.costCenterId ?? null,
             costCenterLabel: ln.costCenterCode ?? undefined,
             expenseDate: ln.expenseDate ? String(ln.expenseDate).slice(0, 10) : String(doc.docDate).slice(0, 10),
+            ...(ln.etaDate ? { etaJakarta: ln.etaDate } : {}),
+            ...(module === 'PR_RAW' && ln.requiredDate ? { etaPlant: ln.requiredDate } : {}),
+            ...(ln.inventoryQty != null ? { invQuantity: String(ln.inventoryQty) } : {}),
+            prLineId: ln.prLineId ?? null,
+            rfqLineId: ln.rfqLineId ?? null,
+            quotationLineId: ln.quotationLineId ?? null,
+            contractLineId: ln.contractLineId ?? null,
+            poLineId: ln.poLineId ?? null,
+            doneQty: doc.docType === 'PR' ? ln.orderedQty : doc.docType === 'PO' ? ln.receivedQty : undefined,
+            openQty: ln.remainingQty ?? undefined,
+            ...(doc.docType === 'PO' ? { receivedQty: '0', acceptedQty: '0' } : {}),
           }
         })
       )
@@ -794,6 +813,101 @@ export function DocumentWorkbench({
 
     setEditMode(false)
   }, [doc?.id, doc?.version])
+
+  /**
+   * Start this document from an earlier one in the flow: copies the header the next step needs and the lines that are
+   * still open, keeping each source line id so the API links the documents and checks remaining quantities.
+   */
+  const [sourceInfo, setSourceInfo] = useState<{ docType: string; docNo: string; id: string } | null>(null)
+  async function loadFromSource(srcId: string) {
+    setError(null)
+    try {
+      const s = (await api<{ data: any }>(`/documents/${srcId}`)).data
+      const det = s.detail ?? {}
+      const docNo = s.docNo ?? '(draft)'
+      const label = `${docNo} — ${s.title ?? ''}`
+      const open = (l: any) => l.remainingQty === undefined || Number(l.remainingQty) > 0
+      const prLines: any[] = s.docType === 'PR' ? (await api<{ data: any[] }>(`/pr/${srcId}/lines`)).data : []
+      const poLines: any[] = s.docType === 'PO' ? (await api<{ data: any[] }>(`/po/${srcId}/lines`)).data : []
+      const bp = det.BpPublicId ? { bpId: det.BpPublicId, bpCode: det.BpCode ?? '', bpLabel: `${det.BpCode ?? ''} — ${det.BpName ?? ''}` } : {}
+      const line = (o: Partial<LineItem>): LineItem => ({ ...emptyLine(), ...o })
+      let next: LineItem[] | null = null
+      const f: Partial<typeof form> = { currencyCode: s.currencyCode ?? form.currencyCode }
+      const key = `${module}<${s.docType}`
+
+      if (key === 'RFQ<PR' || key === 'PO<PR') {
+        Object.assign(f, {
+          title: `${module === 'RFQ' ? 'RFQ' : 'PO'} — ${s.title ?? ''}`,
+          departmentId: det.DepartmentId ?? null, departmentLabel: det.DepartmentName ?? '',
+          purchaseClassId: det.PurchaseClassId ?? null, purchaseClassLabel: det.PurchaseClassName ?? '',
+        })
+        next = prLines.filter(open).map((l) => line({
+          itemId: l.itemId, itemCode: l.itemCode ?? '', itemLabel: l.itemCode ? `${l.itemCode} — ${l.itemName ?? l.description}` : undefined,
+          description: l.description, detailSpec: l.detail ?? '', categoryId: l.categoryId ?? 1,
+          uomId: l.uomId, uomLabel: l.uomCode, quantity: String(Number(l.remainingQty)),
+          unitPrice: String(l.estimatedUnitPrice ?? 0), prLineId: l.id,
+        }))
+        if (!next.length) setError(`Semua baris ${docNo} sudah dipesan.`)
+      } else if (key === 'PO<QUO') {
+        Object.assign(f, { ...bp, title: `PO — ${s.title ?? ''}`, quotationId: srcId, quotationLabel: docNo,
+          paymentTermId: det.PaymentTermId ?? null, paymentTermLabel: det.PaymentTermName ?? '' })
+        next = (s.lines ?? []).map((l: any) => line({
+          description: l.description, detailSpec: l.specification ?? '', uomId: l.uomId, uomLabel: l.uomCode,
+          quantity: String(Number(l.quantity)), unitPrice: String(l.unitPrice), discountPercent: String(l.discountPercent ?? 0),
+          quotationLineId: l.id, prLineId: l.prLineId ?? null,
+        }))
+      } else if (key === 'PO<CTR') {
+        Object.assign(f, { ...bp, title: `PO — ${s.title ?? ''}`, contractId: srcId, contractLabel: docNo,
+          purchaseClassId: det.PurchaseClassId ?? null, purchaseClassLabel: det.PurchaseClassName ?? '',
+          paymentTermId: det.PaymentTermId ?? null, paymentTermLabel: det.PaymentTermName ?? '', poType: 'BLANKET' })
+        next = (s.lines ?? []).map((l: any) => line({
+          itemId: l.itemId, description: l.description, uomId: l.uomId, uomLabel: l.uomCode,
+          quantity: String(Number(l.targetQty ?? l.quantity)), unitPrice: String(l.unitPrice), discountPercent: String(l.discountPercent ?? 0),
+          contractLineId: l.id,
+        }))
+      } else if (key === 'QUO<RFQ') {
+        Object.assign(f, { rfqId: srcId, rfqLabel: docNo, title: form.title || `Penawaran — ${s.title ?? ''}` })
+        next = (s.lines ?? []).map((l: any) => line({
+          description: l.description, detailSpec: l.specification ?? '', uomId: l.uomId, uomLabel: l.uomCode,
+          quantity: String(Number(l.quantity)), unitPrice: '0', rfqLineId: l.id,
+        }))
+      } else if (key === 'GR<PO') {
+        Object.assign(f, { ...bp, poId: srcId, poLabel: docNo, title: form.title || `Penerimaan ${docNo}` })
+        next = poLines.filter(open).map((l) => line({
+          description: l.description, uomLabel: l.uomCode, quantity: String(Number(l.quantity)), unitPrice: String(l.unitPrice),
+          receivedQty: String(Number(l.remainingQty)), acceptedQty: String(Number(l.remainingQty)), rejectedQty: '0',
+          poLineId: l.id, doneQty: l.receivedQty, openQty: l.remainingQty,
+        }))
+        if (!next.length) setError(`Semua baris ${docNo} sudah diterima penuh.`)
+      } else if (key === 'INV<PO') {
+        Object.assign(f, { ...bp, poId: srcId, poLabel: docNo, title: form.title || `Tagihan ${docNo}` })
+        // bill what was received; services without a receipt fall back to the ordered quantity
+        next = poLines.map((l) => line({
+          description: l.description, quantity: String(Number(l.receivedQty) > 0 ? Number(l.receivedQty) : Number(l.quantity)),
+          unitPrice: String(l.unitPrice), discountPercent: String(l.discountPercent ?? 0),
+        }))
+      } else if (key === 'STL<CA') {
+        Object.assign(f, { caId: srcId, caLabel: label, title: form.title || `Settlement ${docNo}` })
+      } else if (key === 'OPAP<INV' || key === 'OPCA<CA' || key === 'OPRMB<RMB') {
+        Object.assign(f, { targetDocId: srcId, targetDocLabel: label, amountApplied: String(s.totalAmount ?? 0), title: form.title || `Pembayaran ${docNo}` })
+      } else {
+        return setError(`${s.docType} ${docNo} tidak bisa dijadikan sumber ${meta.docType}.`)
+      }
+      setForm((prev) => ({ ...prev, ...f }))
+      if (next?.length) setLines(next)
+      setSourceInfo({ docType: s.docType, docNo, id: srcId })
+    } catch (e) {
+      setError(`Dokumen sumber tidak bisa dimuat: ${(e as Error).message}`)
+    }
+  }
+
+  // /…/new?from=<publicId>: the "next step" buttons on a document open its follow-up here
+  useEffect(() => {
+    if (!isNew) return
+    const from = new URLSearchParams(window.location.search).get('from')
+    if (from) loadFromSource(from)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isNew])
 
   // Vendors (BP) only author quotations; every other document is view-only for them (the API enforces the same).
   const bpViewOnly = me?.userType === 'BP' && module !== 'QUO'
@@ -855,27 +969,18 @@ export function DocumentWorkbench({
           remarks: form.remarks || null,
           lines: lines.map((l) => ({
             itemId: l.itemId,
-            description:
-              module === 'PR_RAW'
-                ? [
-                  l.description,
-                  `ETA Plant: ${l.etaPlant}`,
-                  `ETA JKT: ${l.etaJakarta}`,
-                  `Inv: ${l.invQuantity} ${l.invUom}`,
-                  `Div: ${l.division}`,
-                ]
-                  .filter(Boolean)
-                  .join(' | ')
-                : [
-                  l.description,
-                  l.detailSpec ? `Spec: ${l.detailSpec}` : '',
-                  l.purpose ? `Purpose: ${l.purpose}` : '',
-                ]
-                  .filter(Boolean)
-                  .join(' | '),
+            description: l.description,
+            ...(module === 'PR_RAW'
+              ? {
+                requiredDate: l.etaPlant || null,
+                etaDate: l.etaJakarta || null,
+                inventoryQty: l.invQuantity ? Number(l.invQuantity) : null,
+                detail: `Div: ${l.division} · Inv UoM: ${l.invUom}`,
+              }
+              : { detail: l.detailSpec || null, purpose: l.purpose || null }),
             categoryId: l.categoryId,
-            uomId: Number(l.uomId || 1),
-            quantity: Number(l.quantity || 1),
+            uomId: Number(l.uomId),
+            quantity: Number(l.quantity),
             estimatedUnitPrice: Number(l.unitPrice || 0),
           })),
         }
@@ -894,10 +999,11 @@ export function DocumentWorkbench({
           lines: lines.map((l) => ({
             itemId: l.itemId,
             description: l.description,
-            categoryId: Number(l.categoryId || 1),
-            uomId: Number(l.uomId || 1),
-            quantity: Number(l.quantity || 1),
+            categoryId: Number(l.categoryId),
+            uomId: Number(l.uomId),
+            quantity: Number(l.quantity),
             specification: l.detailSpec || null,
+            prLineId: l.prLineId,
           })),
         }
       case 'QUO':
@@ -912,7 +1018,8 @@ export function DocumentWorkbench({
           deliveryTerms: form.deliveryTerms || null,
           remarks: form.remarks || null,
           lines: lines.map((l) => ({
-            quantity: Number(l.quantity || 1),
+            ...(l.rfqLineId ? { rfqLineId: l.rfqLineId } : {}),
+            quantity: Number(l.quantity),
             unitPrice: Number(l.unitPrice || 0),
             discountPercent: Number(l.discountPercent || 0),
             leadTimeDays: Number(l.leadTimeDays || 7),
@@ -926,8 +1033,8 @@ export function DocumentWorkbench({
           startDate: form.startDate,
           endDate: form.endDate,
           targetAmount: Number(form.targetAmount || subtotal || 0),
-          purchaseClassId: Number(form.purchaseClassId || 1),
-          paymentTermId: Number(form.paymentTermId || 1),
+          purchaseClassId: Number(form.purchaseClassId),
+          paymentTermId: Number(form.paymentTermId),
           currencyCode: form.currencyCode,
           bpReference: form.bpReference || null,
           terms: form.terms || null,
@@ -935,8 +1042,8 @@ export function DocumentWorkbench({
           lines: lines.map((l) => ({
             itemId: l.itemId,
             description: l.description,
-            uomId: Number(l.uomId || 1),
-            targetQty: Number(l.quantity || 1),
+            uomId: Number(l.uomId),
+            targetQty: Number(l.quantity),
             unitPrice: Number(l.unitPrice || 0),
             discountPercent: Number(l.discountPercent || 0),
           })),
@@ -945,8 +1052,8 @@ export function DocumentWorkbench({
         return {
           title: form.title,
           bpId: form.bpId,
-          purchaseClassId: Number(form.purchaseClassId || 1),
-          paymentTermId: Number(form.paymentTermId || 1),
+          purchaseClassId: Number(form.purchaseClassId),
+          paymentTermId: Number(form.paymentTermId),
           currencyCode: form.currencyCode,
           poType: form.poType,
           bpReference: form.bpReference || null,
@@ -955,13 +1062,18 @@ export function DocumentWorkbench({
           deliveryAddress: form.deliveryAddress || null,
           freightAmount: Number(form.freightAmount || 0),
           remarks: form.remarks || null,
+          quotationId: form.quotationId || null,
+          contractId: form.contractId || null,
           lines: lines.map((l) => ({
             itemId: l.itemId,
             description: l.description,
-            uomId: Number(l.uomId || 1),
-            quantity: Number(l.quantity || 1),
+            uomId: Number(l.uomId),
+            quantity: Number(l.quantity),
             unitPrice: Number(l.unitPrice || 0),
             discountPercent: Number(l.discountPercent || 0),
+            prLineId: l.prLineId,
+            quotationLineId: l.quotationLineId,
+            contractLineId: l.contractLineId,
           })),
         }
       case 'GR':
@@ -978,8 +1090,9 @@ export function DocumentWorkbench({
           returnReason: form.returnReason || null,
           remarks: form.remarks || null,
           lines: lines.map((l) => ({
-            receivedQty: Number(l.receivedQty || 1),
-            acceptedQty: Number(l.acceptedQty || 1),
+            ...(l.poLineId ? { poLineId: l.poLineId } : {}),
+            receivedQty: Number(l.receivedQty || 0),
+            acceptedQty: Number(l.acceptedQty || 0),
             rejectedQty: Number(l.rejectedQty || 0),
             rejectReason: l.rejectReason || null,
           })),
@@ -994,7 +1107,7 @@ export function DocumentWorkbench({
           currencyCode: form.currencyCode,
           remarks: form.remarks || null,
           lines: lines.map((l) => ({
-            coaId: Number(l.coaId || 1),
+            coaId: Number(l.coaId),
             costCenterId: l.costCenterId ? Number(l.costCenterId) : null,
             description: [l.description, l.expenseCategoryCode ? `Cat: ${l.expenseCategoryCode}` : '']
               .filter(Boolean)
@@ -1011,7 +1124,7 @@ export function DocumentWorkbench({
           referenceNo: form.referenceNo || null,
           remarks: form.remarks || null,
           lines: lines.map((l) => ({
-            coaId: Number(l.coaId || 1),
+            coaId: Number(l.coaId),
             costCenterId: l.costCenterId ? Number(l.costCenterId) : null,
             description: [l.description, l.expenseCategoryCode ? `Cat: ${l.expenseCategoryCode}` : '']
               .filter(Boolean)
@@ -1031,7 +1144,7 @@ export function DocumentWorkbench({
           currencyCode: form.currencyCode,
           remarks: form.remarks || null,
           lines: lines.map((l) => ({
-            coaId: Number(l.coaId || 1),
+            coaId: Number(l.coaId),
             costCenterId: l.costCenterId ? Number(l.costCenterId) : null,
             description: [l.description, l.expenseCategoryCode ? `Cat: ${l.expenseCategoryCode}` : '']
               .filter(Boolean)
@@ -1056,7 +1169,7 @@ export function DocumentWorkbench({
           lines: lines.map((l) => ({
             description: l.description,
             coaId: l.coaId ? Number(l.coaId) : null,
-            quantity: Number(l.quantity || 1),
+            quantity: Number(l.quantity),
             unitPrice: Number(l.unitPrice || 0),
             discountPercent: Number(l.discountPercent || 0),
           })),
@@ -1093,7 +1206,7 @@ export function DocumentWorkbench({
             description: l.description,
             uomId: l.uomId ? Number(l.uomId) : null,
             revenueCoaId: l.coaId ? Number(l.coaId) : null,
-            quantity: Number(l.quantity || 1),
+            quantity: Number(l.quantity),
             unitPrice: Number(l.unitPrice || 0),
             discountPercent: Number(l.discountPercent || 0),
           })),
@@ -1108,11 +1221,51 @@ export function DocumentWorkbench({
     }
   }
 
+  /** First missing required input, checked before anything is sent so no master-data id is ever guessed. */
+  function missingInput(): string | null {
+    if (!form.title.trim()) return 'Judul dokumen wajib diisi.'
+    const need: [boolean, string][] = []
+    const m = module
+    if (m === 'PR' || m === 'PR_RAW') need.push([!!form.departmentId, 'Department'], [m === 'PR_RAW' || !!form.purchaseClassId, 'Purchase Class'])
+    if (m === 'RFQ') need.push([form.vendors.length > 0, 'minimal satu vendor yang diundang'])
+    if (m === 'QUO') need.push([!!form.rfqId, 'RFQ sumber'])
+    if (m === 'CTR' || m === 'PO') need.push([!!form.bpId, 'Vendor'], [!!form.purchaseClassId, 'Purchase Class'], [!!form.paymentTermId, 'Payment Term'])
+    if (m === 'GR') need.push([!!form.poId, 'Purchase Order sumber'])
+    if (m === 'CA' || m === 'RMB') need.push([!!form.departmentId, 'Department'], [!!form.transactionTypeId, 'Transaction Type'])
+    if (m === 'RMB' && form.payeeType === 'BP') need.push([!!form.bpId, 'Vendor penerima'])
+    if (m === 'STL') need.push([!!form.caId, 'Cash Advance yang diselesaikan'])
+    if (m === 'INV') need.push([!!form.bpId, 'Vendor'], [!!form.bpInvoiceNo.trim(), 'No. Invoice Vendor'])
+    if (m === 'ARI' || m === 'SVR') need.push([!!form.bpId, m === 'ARI' ? 'Customer' : 'Vendor'])
+    if (m === 'OPAP' || m === 'OPCA' || m === 'OPRMB') need.push([!!form.targetDocId, 'Dokumen yang dibayar'], [!!form.companyBankAccountId, 'Rekening bank perusahaan'], [Number(form.amountApplied) > 0, 'Nominal pembayaran'])
+    const miss = need.find(([ok]) => !ok)
+    if (miss) return `${miss[1]} wajib diisi.`
+
+    const hasOwnLines = !['QUO', 'GR', 'OPAP', 'OPCA', 'OPRMB', 'SVR'].includes(m)
+    if (hasOwnLines) {
+      if (!lines.length) return 'Tambahkan minimal satu baris item.'
+      const finance = m === 'CA' || m === 'STL' || m === 'RMB'
+      for (const [i, l] of lines.entries()) {
+        const row = `Baris ${i + 1}: `
+        if (!l.description.trim()) return row + 'deskripsi wajib diisi.'
+        if (finance) {
+          if (!l.coaId) return row + 'akun G/L (COA) wajib dipilih.'
+          if (!(Number(l.unitPrice) > 0)) return row + 'nominal harus lebih dari 0.'
+        } else {
+          if (m !== 'INV' && m !== 'ARI' && !l.uomId) return row + 'satuan (UoM) wajib dipilih.'
+          if (!(Number(l.quantity) > 0)) return row + 'kuantitas harus lebih dari 0.'
+        }
+      }
+    }
+    return null
+  }
+
   async function handleSave(andSubmit: boolean) {
     setError(null)
     setSuccessMsg(null)
-    if (!form.title.trim()) {
-      setError('Document Title / Subject wajib diisi.')
+    const missing = missingInput()
+    if (missing) {
+      setError(missing)
+      window.scrollTo({ top: 0, behavior: 'smooth' })
       return
     }
     setBusy(true)
@@ -1123,13 +1276,20 @@ export function DocumentWorkbench({
       if (isNew) {
         const res = await post<{ data: { id: string; docNo?: string } }>(meta.apiPath, payload)
         targetId = res.data.id
+        const failed: string[] = []
         for (const u of pendingUploads) {
           const fd = new FormData()
           fd.append('file', u.file)
           fd.append('category', u.category)
           fd.append('visibility', u.visibility)
           if (u.description) fd.append('description', u.description)
-          await post(`/documents/${targetId}/attachments`, fd).catch(() => { })
+          await post(`/documents/${targetId}/attachments`, fd).catch((e) => failed.push(`${u.file.name} (${(e as Error).message})`))
+        }
+        // The draft exists now: open it and say which files to upload again, instead of silently dropping them.
+        if (failed.length) {
+          router.push(areaHref(`${meta.listHref}/${targetId}`))
+          alert(`Dokumen tersimpan sebagai draft, tetapi lampiran berikut gagal diunggah. Unggah ulang dari halaman dokumen:\n${failed.join('\n')}`)
+          return
         }
       } else if (targetId) {
         await patch(`${meta.apiPath}/${targetId}`, payload)
@@ -1176,6 +1336,15 @@ export function DocumentWorkbench({
     )
   }
 
+  // The API always records the logged-in user as owner; there is nothing to pick.
+  const requester = doc?.ownerName || me?.displayName || '—'
+  // documents that skip the approval engine: submit means post / publish / send
+  const direct = ({
+    GR: { step: 'Posting penerimaan', desc: 'Kuantitas diterima langsung menambah progres PO; status PO berubah otomatis (Partially Received / Received).', done: 'GR berstatus Posted dan menjadi dasar pencocokan AP Invoice.', label: 'Save & Post' },
+    RFQ: { step: 'Publikasi ke vendor', desc: 'Vendor yang diundang dapat mengirim penawaran hingga batas waktu.', done: 'Penawaran dibandingkan di halaman RFQ lalu pemenang dipilih.', label: 'Save & Publish' },
+    QUO: { step: 'Penawaran dikirim', desc: 'Penawaran masuk ke perbandingan pada RFQ terkait.', done: 'Purchasing memilih pemenang; penawaran terpilih dilanjutkan ke PO.', label: 'Save & Send' },
+  } as Record<string, { step: string; desc: string; done: string; label: string }>)[meta.docType]
+  const submitLabel = direct?.label ?? 'Save & Submit'
   const targetDocDetail = linkedPayTargetDoc?.detail ?? {}
   const targetDocLines: any[] = linkedPayTargetDoc?.lines ?? []
 
@@ -1225,7 +1394,7 @@ export function DocumentWorkbench({
               {!isNew && isEditableStatus && !editMode && (
                 <Button size="sm" onClick={() => handleSave(true)} disabled={busy}>
                   <Send className="h-3.5 w-3.5" />
-                  <span>Submit</span>
+                  <span>{submitLabel.replace('Save & ', '')}</span>
                 </Button>
               )}
 
@@ -1242,7 +1411,7 @@ export function DocumentWorkbench({
                   </Button>
                   <Button size="sm" onClick={() => handleSave(true)} disabled={busy}>
                     <Send className="h-3.5 w-3.5" />
-                    <span>{busy ? 'Submitting…' : 'Save & Submit'}</span>
+                    <span>{busy ? 'Submitting…' : submitLabel}</span>
                   </Button>
                 </>
               )}
@@ -1252,6 +1421,9 @@ export function DocumentWorkbench({
           }
         />
 
+      {!isNew && doc && <LifecycleStepper doc={doc} />}
+      {!isNew && doc && !editMode && <NextSteps doc={doc} poType={form.poType} onDone={reload} />}
+      {isNew && sourceInfo && <SourceBanner source={sourceInfo} />}
       <ErrorText error={error} />
       {successMsg && (
         <div className="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-800">
@@ -1384,15 +1556,13 @@ export function DocumentWorkbench({
         </div>
       )}
 
-      {/* Selected Requester Info Card & Total Value / Terbilang Banner (1:1 from addPR.html / addCash.html) */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-theme-xs lg:col-span-8">
+      {/* Document identity & total value */}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-theme-xs xl:col-span-8">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-3">
             <div className="flex items-center gap-2">
               <UserCheck className="h-4 w-4 text-brand-600" />
-              <span className="text-xs font-bold uppercase tracking-wider text-gray-700">
-                Selected Requester Info &amp; Document Identity
-              </span>
+              <span className="text-xs font-bold uppercase tracking-wider text-gray-700">Identitas Dokumen</span>
             </div>
             <div className="flex items-center gap-2">
               <Badge value={meta.docType} />
@@ -1400,37 +1570,29 @@ export function DocumentWorkbench({
               {doc?.version && <span className="font-mono text-xs text-gray-400">Rev #{doc.version}</span>}
             </div>
           </div>
-          <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-5">
+          <div className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
             <div>
-              <span className="block text-gray-500">Document No.</span>
+              <span className="block text-gray-500">No. Dokumen</span>
               <span className="mt-0.5 block font-mono font-bold text-gray-900">
-                {doc?.docNo ?? 'AUTO-NUMBER'}
+                {doc?.docNo ?? 'Otomatis saat disimpan'}
               </span>
             </div>
-            <div>
-              <span className="block text-gray-500">Requester Name</span>
-              <span className="mt-0.5 block font-semibold text-gray-900">
-                {form.requesterName || doc?.ownerName || me?.displayName || 'System Administrator'}
-              </span>
+            <div className="min-w-0">
+              <span className="block text-gray-500">Dibuat oleh</span>
+              <span className="mt-0.5 block truncate font-semibold text-gray-900">{requester}</span>
+            </div>
+            <div className="min-w-0">
+              <span className="block text-gray-500">Departemen</span>
+              <span className="mt-0.5 block truncate font-semibold text-gray-900">{form.departmentLabel || '—'}</span>
             </div>
             <div>
-              <span className="block text-gray-500">Employee NIK</span>
-              <span className="mt-0.5 block font-mono font-semibold text-brand-700">{form.requesterNik}</span>
-            </div>
-            <div>
-              <span className="block text-gray-500">Department</span>
-              <span className="mt-0.5 block font-semibold text-gray-900">
-                {form.departmentLabel || 'Operations & General'}
-              </span>
-            </div>
-            <div>
-              <span className="block text-gray-500">Submission Date</span>
+              <span className="block text-gray-500">Tanggal Dokumen</span>
               <span className="mt-0.5 block font-semibold text-gray-900">{fmtDate(form.docDate)}</span>
             </div>
           </div>
         </div>
 
-        <div className="flex flex-col justify-between rounded-xl border border-brand-200 bg-brand-50/50 p-4 shadow-theme-xs lg:col-span-4">
+        <div className="flex flex-col justify-between rounded-xl border border-brand-200 bg-brand-50/50 p-4 shadow-theme-xs xl:col-span-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-brand-700">
               Total Document Value ({form.currencyCode})
@@ -1451,8 +1613,8 @@ export function DocumentWorkbench({
 
       {/* SECTION 1: Document Header & Module-Specific Structured Layout */}
       <Card
-        title="1. Document Header & Transaction Attributes"
-        desc="Lengkapi seluruh atribut header sesuai dokumen asli. Kolom dengan tanda (*) wajib diisi."
+        title="Informasi Dokumen"
+        desc="Kolom bertanda * wajib diisi."
       >
         {/* AR INVOICE: Item vs Service Mode Toggle (from add_ARInvoiceNew.html / detailINVItem.html / detailINVService.html) */}
         {module === 'ARI' && (
@@ -1493,7 +1655,7 @@ export function DocumentWorkbench({
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           {/* LEFT COLUMN */}
           <div className="space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -1513,42 +1675,10 @@ export function DocumentWorkbench({
                 <Input disabled value={doc?.docNo ?? 'AUTO-GENERATED'} />
               </Field>
 
-              <Field label="Employee NIK">
-                <Input
-                  disabled={readOnly}
-                  value={form.requesterNik}
-                  onChange={(e) => setForm({ ...form, requesterNik: e.target.value })}
-                />
+              <Field label="Dibuat oleh">
+                <Input disabled value={requester} />
               </Field>
             </div>
-
-            {/* Searchable Requester Picker (from addPR.html / addCash.html / addReim.html) */}
-            {['PR', 'PR_RAW', 'CA', 'STL', 'RMB'].includes(module) && (
-              <Field label="Requester Name (Searchable Employee)" required>
-                {readOnly ? (
-                  <Input
-                    disabled
-                    value={form.requesterName || doc?.ownerName || me?.displayName || 'System Administrator'}
-                  />
-                ) : (
-                  <LookupSelect
-                    path="/users/lookup"
-                    value={form.requesterUserId}
-                    initialLabel={form.requesterName || doc?.ownerName || me?.displayName || 'System Administrator'}
-                    label={(r) => `${r.displayName} (${r.email})`}
-                    onChange={(v, r) =>
-                      setForm({
-                        ...form,
-                        requesterUserId: v,
-                        requesterName: r?.displayName ?? '',
-                        requesterEmail: r?.email ?? '',
-                        requesterNik: v ? `EMP-${String(v).padStart(4, '0')}` : form.requesterNik,
-                      })
-                    }
-                  />
-                )}
-              </Field>
-            )}
 
             <Field label="Document Title / Transaction Subject" required>
               <Input
@@ -1563,7 +1693,7 @@ export function DocumentWorkbench({
             {['PR', 'PR_RAW', 'RFQ', 'CA', 'STL', 'RMB'].includes(module) && (
               <Field label="Department" required={['PR', 'PR_RAW', 'CA', 'RMB'].includes(module)}>
                 {readOnly ? (
-                  <Input disabled value={form.departmentLabel || 'Operations Department'} />
+                  <Input disabled value={form.departmentLabel || '—'} />
                 ) : (
                   <LookupSelect
                     path="/departments"
@@ -1582,7 +1712,7 @@ export function DocumentWorkbench({
             {['PR', 'CTR', 'PO'].includes(module) && (
               <Field label="Classification (Purchase Class)" required>
                 {readOnly ? (
-                  <Input disabled value={form.purchaseClassLabel || 'Standard Purchase Class'} />
+                  <Input disabled value={form.purchaseClassLabel || '—'} />
                 ) : (
                   <LookupSelect
                     path="/purchase-classes"
@@ -1703,13 +1833,13 @@ export function DocumentWorkbench({
                     <div>
                       <span className="block text-gray-500">BP / Card Code</span>
                       <span className="font-mono font-bold text-gray-900">
-                        {selectedVendorDetail?.bpCode || form.bpCode || 'VND-001'}
+                        {selectedVendorDetail?.bpCode || form.bpCode || '—'}
                       </span>
                     </div>
                     <div>
                       <span className="block text-gray-500">NPWP (Tax ID)</span>
                       <span className="font-mono font-semibold text-gray-800">
-                        {selectedVendorDetail?.taxId || form.bpTaxId || '01.234.567.8-091.000'}
+                        {selectedVendorDetail?.taxId || form.bpTaxId || '—'}
                       </span>
                     </div>
                   </div>
@@ -1727,7 +1857,7 @@ export function DocumentWorkbench({
                     value={form.rfqId}
                     initialLabel={form.rfqLabel}
                     label={(r) => `${r.docNo ?? '(Draft)'} — ${r.title}`}
-                    onChange={(v, r) => setForm({ ...form, rfqId: v ?? '', rfqLabel: r?.docNo ?? '' })}
+                    onChange={(v) => (v ? loadFromSource(v) : setForm({ ...form, rfqId: '', rfqLabel: '' }))}
                   />
                 )}
               </Field>
@@ -1743,7 +1873,7 @@ export function DocumentWorkbench({
                     value={form.poId}
                     initialLabel={form.poLabel}
                     label={(r) => `${r.docNo ?? '(Draft)'} — ${r.title} (${r.bpName ?? ''})`}
-                    onChange={(v, r) => setForm({ ...form, poId: v ?? '', poLabel: r?.docNo ?? '' })}
+                    onChange={(v) => (v ? loadFromSource(v) : setForm({ ...form, poId: '', poLabel: '' }))}
                   />
                 )}
               </Field>
@@ -2234,7 +2364,7 @@ export function DocumentWorkbench({
                     />
                   </Field>
                   <Field label="Status">
-                    <Input disabled value={doc?.status ?? 'DRAFT'} />
+                    <Input disabled value={statusLabel(doc?.status ?? 'DRAFT')} />
                   </Field>
                 </div>
               </>
@@ -2798,8 +2928,8 @@ export function DocumentWorkbench({
         <div className="space-y-6">
           {module === 'OPAP' ? (
             <Card
-              title="2. Detail Invoice Allocation Table (VPM2 — Faktur AP yang Dibayar)"
-              desc="Daftar tagihan AP Invoice vendor yang dialokasikan dalam voucher pembayaran keluar ini beserta PPN, PPh (WTax), dan Terbilang."
+              title="Invoice yang Dibayar"
+              desc="Tagihan vendor yang dilunasi oleh pembayaran ini, beserta PPN dan PPh."
             >
               <div className="overflow-x-auto rounded-xl border border-gray-200">
                 <table className="min-w-full text-left text-xs">
@@ -2877,9 +3007,8 @@ export function DocumentWorkbench({
             </Card>
           ) : (
             <Card
-              title={`2. Source ${module === 'OPCA' ? 'Cash Advance' : 'Reimbursement'
-                } G/L Expense Breakdown (VPM2 Account Lines)`}
-              desc="Rincian akun biaya (G/L Account COA) dari dokumen sumber yang dicairkan melalui voucher Outgoing Payment ini."
+              title={`Rincian ${module === 'OPCA' ? 'Cash Advance' : 'Reimbursement'}`}
+              desc="Rincian akun biaya dari dokumen sumber yang dibayarkan."
             >
               <div className="overflow-x-auto rounded-xl border border-gray-200">
                 <table className="min-w-full text-left text-xs">
@@ -2958,8 +3087,8 @@ export function DocumentWorkbench({
 
           {/* Journal Information Table (G/L Debit & Credit Preview — 1:1 with preparedOPAPInvoice.html) */}
           <Card
-            title="3. Journal Information (Preview Jurnal Akuntansi G/L Debit & Credit)"
-            desc="Simulasi jurnal buku besar otomatis (Control Account Debit vs Company Bank Account Credit) saat pembayaran diposting."
+            title="Preview Jurnal"
+            desc="Jurnal yang terbentuk saat pembayaran diposting (debit akun kontrol, kredit rekening bank perusahaan)."
           >
             <div className="overflow-x-auto rounded-xl border border-gray-200">
               <table className="min-w-full text-left text-xs">
@@ -3032,16 +3161,19 @@ export function DocumentWorkbench({
       {!['SVR', 'OPAP', 'OPCA', 'OPRMB'].includes(module) && (
         <Card
           title={
-            module === 'PR_RAW'
-              ? '2. Raw Material & SAP Inventory Line Items (10 Kolom Standar Pabrik)'
-              : isExpenseDoc
-                ? '2. Expense Details & G/L Account (COA) Breakdown (6 Kolom)'
-                : module === 'ARI'
-                  ? `2. AR Invoice Line Items (${form.ariDocMode === 'ITEM' ? 'Item Sales Mode' : 'Service Revenue Mode'
-                  })`
-                  : '2. Document Line Items & Detailed Specifications'
+            isExpenseDoc
+              ? 'Rincian Biaya'
+              : module === 'ARI'
+                ? `Baris ${form.ariDocMode === 'ITEM' ? 'Barang' : 'Jasa'}`
+                : 'Baris Item'
           }
-          desc="Tambahkan seluruh baris item, kategori biaya, kode G/L Account (COA), spesifikasi, kuantitas, satuan, dan harga."
+          desc={
+            isExpenseDoc
+              ? 'Setiap baris memerlukan akun G/L (COA), deskripsi, dan nominal.'
+              : module === 'QUO' || module === 'GR'
+                ? 'Baris mengikuti dokumen sumber; isi kolom yang dapat diubah.'
+                : 'Setiap baris memerlukan deskripsi, kuantitas, dan satuan.'
+          }
         >
           {isExpenseDoc ? (
             /* 6-Column Expense Table matching addCash.html / addSettle.html / addReim.html */
@@ -3910,11 +4042,11 @@ export function DocumentWorkbench({
       )}
 
       {/* SECTION 3: Supporting Attachments (with File Type, Attachment Detail & Inline PDF Preview), Remarks & 6-Role Searchable Approval Matrix */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        <div className="space-y-6 lg:col-span-7">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12">
+        <div className="space-y-6 xl:col-span-7">
           <Card
-            title="3. Remarks, Business Justification & Journal Memo"
-            desc="Catatan bisnis, alasan pengadaan, instruksi pengiriman, atau memo jurnal akuntansi."
+            title="Catatan"
+            desc="Alasan kebutuhan dan informasi tambahan untuk approver."
           >
             <div className="space-y-4">
               {['PR', 'PR_RAW'].includes(module) && (
@@ -3966,8 +4098,8 @@ export function DocumentWorkbench({
           {/* File Attachments on Create (with File Type, Attachment Detail & Inline PDF Preview like InvoiceCreate.tsx) OR Live AttachmentPanel on Existing Doc */}
           {isNew ? (
             <Card
-              title="4. Attach Supporting Documents (File Type, Detail & Preview PDF)"
-              desc="Unggah file PDF/lampiran (Invoice, Faktur Pajak, Surat Jalan, BAST, Penawaran). Anda dapat menentukan Tipe File, Keterangan, dan melakukan Preview PDF sebelum menyimpan."
+              title="Lampiran"
+              desc="PDF, gambar, Excel, atau Word. Tentukan jenis file dan pratinjau sebelum menyimpan; file diunggah saat dokumen disimpan."
             >
               <div className="space-y-4">
                 <input
@@ -4076,112 +4208,39 @@ export function DocumentWorkbench({
           )}
         </div>
 
-        {/* Multi-Level Approval Sign-off Section (Searchable User Pickers for Prepared / Checked / Acknowledged / Approved / Received / Closed) */}
-        <div className="space-y-6 lg:col-span-5">
+        {/* Approval route: resolved by the approval engine on submit (template by doc type, amount, department, purchase class) */}
+        <div className="space-y-6 xl:col-span-5">
           <Card
-            title="Approval Sign-Off Matrix (6-Role Pejabat Pemeriksa)"
-            desc="Pilih pejabat pemeriksa dan pemberi persetujuan berjenjang (Prepared, Checked, Acknowledged, Approved, Received, Closed) sesuai form asli."
+            title={direct ? 'Alur Dokumen' : 'Alur Persetujuan'}
+            desc={direct ? 'Dokumen ini tidak melalui approval; langsung berlaku setelah dikirim.' : 'Rute approval ditentukan otomatis oleh sistem saat dokumen diajukan.'}
           >
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-              <Field label="1. Prepared / Proposed By">
-                <Input
-                  disabled
-                  value={form.preparedByName || doc?.ownerName || me?.displayName || 'System Administrator'}
-                />
-              </Field>
-
-              <Field label="2. Checked By">
-                {readOnly ? (
-                  <Input disabled value={form.checkedByName} />
-                ) : (
-                  <LookupSelect
-                    path="/users/lookup"
-                    value={form.checkedByUserId}
-                    initialLabel={form.checkedByName}
-                    label={(r) => `${r.displayName}`}
-                    onChange={(v, r) =>
-                      setForm({ ...form, checkedByUserId: v, checkedByName: r?.displayName ?? form.checkedByName })
-                    }
-                  />
-                )}
-              </Field>
-
-              <Field label="3. Acknowledged By">
-                {readOnly ? (
-                  <Input disabled value={form.acknowledgedByName} />
-                ) : (
-                  <LookupSelect
-                    path="/users/lookup"
-                    value={form.acknowledgedByUserId}
-                    initialLabel={form.acknowledgedByName}
-                    label={(r) => `${r.displayName}`}
-                    onChange={(v, r) =>
-                      setForm({
-                        ...form,
-                        acknowledgedByUserId: v,
-                        acknowledgedByName: r?.displayName ?? form.acknowledgedByName,
-                      })
-                    }
-                  />
-                )}
-              </Field>
-
-              <Field label="4. Approved By">
-                {readOnly ? (
-                  <Input disabled value={form.approvedByName} />
-                ) : (
-                  <LookupSelect
-                    path="/users/lookup"
-                    value={form.approvedByUserId}
-                    initialLabel={form.approvedByName}
-                    label={(r) => `${r.displayName}`}
-                    onChange={(v, r) =>
-                      setForm({
-                        ...form,
-                        approvedByUserId: v,
-                        approvedByName: r?.displayName ?? form.approvedByName,
-                      })
-                    }
-                  />
-                )}
-              </Field>
-
-              <Field label="5. Received By (Finance / Warehouse)">
-                {readOnly ? (
-                  <Input disabled value={form.receivedByName} />
-                ) : (
-                  <LookupSelect
-                    path="/users/lookup"
-                    value={form.receivedByUserId}
-                    initialLabel={form.receivedByName}
-                    label={(r) => `${r.displayName}`}
-                    onChange={(v, r) =>
-                      setForm({
-                        ...form,
-                        receivedByUserId: v,
-                        receivedByName: r?.displayName ?? form.receivedByName,
-                      })
-                    }
-                  />
-                )}
-              </Field>
-
-              <Field label="6. Closed By (Treasury / Settlement)">
-                {readOnly ? (
-                  <Input disabled value={form.closedByName} />
-                ) : (
-                  <LookupSelect
-                    path="/users/lookup"
-                    value={form.closedByUserId}
-                    initialLabel={form.closedByName}
-                    label={(r) => `${r.displayName}`}
-                    onChange={(v, r) =>
-                      setForm({ ...form, closedByUserId: v, closedByName: r?.displayName ?? form.closedByName })
-                    }
-                  />
-                )}
-              </Field>
-            </div>
+            <ol className="space-y-3 text-xs">
+              <li className="flex gap-3">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-600 text-[11px] font-bold text-white">1</span>
+                <div className="min-w-0">
+                  <p className="font-semibold text-gray-900">Disiapkan oleh</p>
+                  <p className="truncate text-gray-600">{requester}</p>
+                </div>
+              </li>
+              <li className="flex gap-3">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-200 text-[11px] font-bold text-gray-600">2</span>
+                <div>
+                  <p className="font-semibold text-gray-900">{direct ? direct.step : 'Persetujuan berjenjang'}</p>
+                  <p className="text-gray-600">
+                    {direct ? direct.desc : doc && doc.approvals.length
+                      ? 'Progres tiap tahap ditampilkan pada panel Persetujuan di bawah.'
+                      : `Approver dipilih dari template approval ${meta.docType} sesuai nilai dokumen, departemen, dan purchase class. Approver menerima notifikasi setelah dokumen diajukan.`}
+                  </p>
+                </div>
+              </li>
+              <li className="flex gap-3">
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-gray-200 text-[11px] font-bold text-gray-600">3</span>
+                <div>
+                  <p className="font-semibold text-gray-900">Selesai</p>
+                  <p className="text-gray-600">{direct ? direct.done : 'Dokumen berstatus Approved dan bisa dilanjutkan ke proses berikutnya.'}</p>
+                </div>
+              </li>
+            </ol>
 
             {/* Bottom Form Save & Submit Buttons */}
             {editMode && isEditableStatus && (
@@ -4192,7 +4251,7 @@ export function DocumentWorkbench({
                 </Button>
                 <Button onClick={() => handleSave(true)} disabled={busy}>
                   <Send className="h-4 w-4" />
-                  <span>{busy ? 'Submitting…' : 'Submit Document'}</span>
+                  <span>{busy ? 'Submitting…' : submitLabel}</span>
                 </Button>
               </div>
             )}
@@ -4209,6 +4268,19 @@ export function DocumentWorkbench({
       {/* SECTION 4: Live Approval Decision Engine & Status Audit History */}
       {!isNew && doc && (
         <div className="space-y-6 print:space-y-3">
+          {module === 'RFQ' && doc.status !== 'DRAFT' && (
+            <div className="print:hidden">
+              <QuotationComparison doc={doc} onDone={reload} />
+            </div>
+          )}
+          {(doc.docType === 'PR' || doc.docType === 'PO') && !['DRAFT', 'PENDING_APPROVAL', 'RETURNED'].includes(doc.status) && (
+            <div className="print:hidden">
+              <LineProgress docType={doc.docType} lines={lines} />
+            </div>
+          )}
+          <div className="print:hidden">
+            <RelatedDocuments doc={doc} />
+          </div>
           <ApprovalPanel doc={doc} onDone={reload} />
           <div className="print:hidden">
             <StatusTimeline doc={doc} />

@@ -301,7 +301,7 @@ function AppHeader({
                 {initials}
               </span>
               <span className="hidden max-w-[130px] truncate text-xs font-medium text-gray-800 sm:block">
-                {me?.displayName ?? 'User'}
+                {me?.displayName ?? <span className="block h-3 w-20 animate-pulse rounded bg-gray-200" />}
               </span>
               <ChevronDown className={`h-3.5 w-3.5 text-gray-400 transition-transform ${userOpen ? 'rotate-180' : ''}`} />
             </button>
@@ -457,6 +457,13 @@ function AppSidebar({
 
         {/* Navigation */}
         <div className="flex-1 overflow-y-auto px-3 py-4 space-y-3">
+          {/* menu depends on permissions from /auth/me: placeholder rows instead of an empty sidebar */}
+          {!items.length && Array.from({ length: 7 }, (_, i) => (
+            <div key={i} className="flex animate-pulse items-center gap-2.5 px-2.5 py-2">
+              <span className="h-4 w-4 rounded bg-gray-200" />
+              {showFull && <span className="h-3 flex-1 rounded bg-gray-200" />}
+            </div>
+          ))}
           {sections.map((s) => {
             const sectionItems = items.filter((n) => n.section === s)
             const hasActiveChild = sectionItems.some((n) => isNavActive(n.href))
@@ -467,16 +474,16 @@ function AppSidebar({
                 <button
                   type="button"
                   onClick={() => toggleSection(s)}
-                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold transition-colors ${
+                  className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-semibold transition-colors ${
                     hasActiveChild ? 'text-gray-900' : 'text-gray-500 hover:bg-gray-50 hover:text-gray-800'
                   } ${!showFull ? 'justify-center' : 'justify-between'}`}
                   title={s}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <span className={hasActiveChild ? 'text-brand-600' : 'text-gray-400'}>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className={`shrink-0 ${hasActiveChild ? 'text-brand-600' : 'text-gray-400'}`}>
                       {getSectionIcon(s)}
                     </span>
-                    {showFull && <span>{s}</span>}
+                    {showFull && <span className="truncate">{s}</span>}
                   </div>
                   {showFull && (
                     <ChevronDown

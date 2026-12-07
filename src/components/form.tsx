@@ -63,7 +63,7 @@ export function LookupSelect({ path, value, onChange, label, valueKey = 'id', pa
     const t = setTimeout(() => api<Paged<any>>(`${path}?${qs({ q, pageSize: 20, ...params })}`).then((r) => setRows(r.data)).catch(() => setRows([])), 250)
     return () => clearTimeout(t)
   }, [q, open, path, JSON.stringify(params)])
-  useEffect(() => { if (value != null && value !== '' && !text) api<{ data: any }>(`${path}/${value}`).then((r) => setText(label(r.data))).catch(() => {}) }, [value])
+  useEffect(() => { if (value != null && value !== '' && !text && !initialLabel) api<{ data: any }>(`${path}/${value}`).then((r) => setText(label(r.data))).catch(() => {}) }, [value])
 
   return (
     <div ref={wrapRef} className="relative">

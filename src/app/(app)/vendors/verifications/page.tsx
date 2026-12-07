@@ -3,8 +3,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import { Eye, Plus, Send } from 'lucide-react'
 import { DataTable } from '@/components/data-table'
-import { LookupSelect } from '@/components/form'
-import { Badge, Button, ErrorText, Field, Input, Modal, PageHeader, Select, Textarea, fmtDate } from '@/components/ui'
+import { Badge, Button, ErrorText, PageHeader, Select, fmtDate, statusLabel } from '@/components/ui'
 import { post } from '@/lib/api'
 import { useList } from '@/lib/use-list'
 
@@ -23,31 +22,7 @@ type SvrRow = {
 export default function SupplierVerificationsPage() {
   const [status, setStatus] = useState('')
   const list = useList<SvrRow>('/verifications', 'createdAt:desc', { status: status || undefined })
-  const [open, setOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [form, setForm] = useState({
-    bpId: '',
-    requestType: 'ONBOARDING',
-    title: '',
-    remarks: '',
-  })
-
-  const create = async (e: React.FormEvent) => {
-    e.preventDefault()
-    setError(null)
-    if (!form.bpId) {
-      setError('Please select a vendor / business partner.')
-      return
-    }
-    try {
-      await post('/verifications', form)
-      setOpen(false)
-      setForm({ bpId: '', requestType: 'ONBOARDING', title: '', remarks: '' })
-      list.reload()
-    } catch (err) {
-      setError((err as Error).message)
-    }
-  }
 
   const submitDoc = async (id: string) => {
     setError(null)
@@ -142,65 +117,12 @@ export default function SupplierVerificationsPage() {
             <option value="">All Statuses</option>
             {['DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'REVISION_REQUIRED', 'REJECTED'].map((s) => (
               <option key={s} value={s}>
-                {s}
+                {statusLabel(s)}
               </option>
             ))}
           </Select>
         }
       />
-
-      <Modal open={open} title="Create Supplier Verification (SVR)" onClose={() => setOpen(false)}>
-        <form onSubmit={create} className="space-y-4">
-          <Field label="Vendor / Business Partner" required>
-            <LookupSelect
-              path="/vendors"
-              value={form.bpId}
-              label={(r) => `${r.bpCode ?? ''} — ${r.legalName}`}
-              onChange={(v, r) =>
-                setForm({
-                  ...form,
-                  bpId: v ?? '',
-                  title: form.title || (r ? `Onboarding Verification — ${r.legalName}` : ''),
-                })
-              }
-            />
-          </Field>
-
-          <Field label="Verification Type" required>
-            <Select value={form.requestType} onChange={(e) => setForm({ ...form, requestType: e.target.value })}>
-              <option value="ONBOARDING">ONBOARDING (New Vendor Registration)</option>
-              <option value="REVERIFICATION">REVERIFICATION (Periodic Audit)</option>
-              <option value="PROFILE_UPDATE">PROFILE_UPDATE (Legal / Tax Data Change)</option>
-              <option value="BANK_CHANGE">BANK_CHANGE (Bank Account Verification)</option>
-            </Select>
-          </Field>
-
-          <Field label="Document Title" required>
-            <Input
-              required
-              value={form.title}
-              onChange={(e) => setForm({ ...form, title: e.target.value })}
-              placeholder="e.g. Onboarding Verification — PT Mitra Abadi"
-            />
-          </Field>
-
-          <Field label="Remarks / Scope of Review">
-            <Textarea
-              rows={3}
-              value={form.remarks}
-              onChange={(e) => setForm({ ...form, remarks: e.target.value })}
-              placeholder="Notes on NPWP, NIB, SPPKP, and bank account verification..."
-            />
-          </Field>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button variant="secondary" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit">Create SVR Document</Button>
-          </div>
-        </form>
-      </Modal>
     </div>
   )
 }

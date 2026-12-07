@@ -1,5 +1,5 @@
 'use client'
-import type { ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, Inbox, RotateCw, Search, X } from 'lucide-react'
 import type { useList } from '@/lib/use-list'
 
@@ -60,6 +60,17 @@ function formatDefaultCell<T extends object>(row: T, col: Column<T>): ReactNode 
   return String(val)
 }
 
+// Action columns (key '_a', '_actions', …) stay pinned to the right so wide tables never hide them.
+const isActionCol = (key: string) => key.startsWith('_')
+const pinned = 'sticky right-0 bg-inherit shadow-[-1px_0_0_var(--color-gray-200)]'
+
+/** Plain text gets one line with a tooltip; rich cells (links, badges, buttons) render as given. */
+function Cell({ children }: { children: ReactNode }) {
+  if (typeof children === 'string' || typeof children === 'number')
+    return <span className="block max-w-[14rem] truncate" title={String(children)}>{children}</span>
+  return <>{children}</>
+}
+
 /** TailAdmin Data Table with Search, Clear, Refresh, Row Numbering, Zebra Rows, Skeleton Loading, and Numbered Pagination */
 export function DataTable<T extends object>({
   list,
@@ -73,6 +84,20 @@ export function DataTable<T extends object>({
   const { res, loading, error, sort, toggleSort, search, setSearch, page, setPage, pageSize, setPageSize, reload } =
     list
   const [sk, sd] = sort.split(':')
+  // From xl up, show the table only when it fits; a table wider than the screen falls back to cards.
+  // The table stays rendered (invisible) while cards show, so its natural width can still be measured.
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const tableRef = useRef<HTMLTableElement>(null)
+  const [tooWide, setTooWide] = useState(false)
+  useEffect(() => {
+    const w = wrapRef.current, t = tableRef.current
+    if (!w || !t) return
+    const check = () => w.clientWidth > 0 && setTooWide(t.scrollWidth > w.clientWidth + 1)
+    const ro = new ResizeObserver(check)
+    ro.observe(w)
+    ro.observe(t)
+    return () => ro.disconnect()
+  }, [])
   const m = res?.meta
   const total = m?.total ?? 0
   const totalPages = Math.max(1, m?.totalPages ?? 1)
@@ -90,8 +115,8 @@ export function DataTable<T extends object>({
     <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-theme-xs">
       {/* Top Toolbar */}
       <div className="flex flex-col gap-3 border-b border-gray-200 bg-gray-50/60 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative w-full sm:w-72">
+        <div className="flex items-center gap-2">
+          <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
             <input
               value={search}
@@ -131,23 +156,76 @@ export function DataTable<T extends object>({
         </div>
       )}
 
+      {/* Below xl (phones, tablets, small laptops): one card per row (first column as the title, actions at the foot) instead of a squeezed table */}
+      <div className={`divide-y divide-gray-200 ${tooWide ? '' : 'xl:hidden'}`}>
+        {loading && !res?.data.length ? (
+          Array.from({ length: 4 }).map((_, idx) => (
+            <div key={`mskel-${idx}`} className="animate-pulse space-y-2 p-4">
+              <div className="h-4 w-1/2 rounded bg-gray-200" />
+              <div className="h-3 w-3/4 rounded bg-gray-100" />
+            </div>
+          ))
+        ) : res && res.data.length > 0 ? (
+          res.data.map((row, idx) => {
+            const st = columns.find((c) => c.key === 'status')
+            const [head, ...rest] = columns.filter((c) => !isActionCol(c.key) && c !== st)
+            const acts = columns.filter((c) => isActionCol(c.key))
+            return (
+              <div key={(row as any).id ?? (row as any).key ?? idx} className="space-y-2.5 p-4">
+                <div className="flex items-start justify-between gap-3">
+                  {head && <div className="min-w-0 text-sm font-semibold text-gray-900">{formatDefaultCell(row, head)}</div>}
+                  <div className="flex shrink-0 items-center gap-2">
+                    {st && formatDefaultCell(row, st)}
+                    {acts.map((c) => (
+                      <div key={c.key} className="hidden gap-2 lg:flex">{formatDefaultCell(row, c)}</div>
+                    ))}
+                  </div>
+                </div>
+                {rest.length > 0 && (
+                  <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-xs sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                    {rest.map((c) => (
+                      <div key={c.key} className="min-w-0">
+                        <dt className="font-medium uppercase tracking-wide text-gray-400">{c.header}</dt>
+                        <dd className="mt-0.5 break-words text-sm text-gray-800">{formatDefaultCell(row, c)}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+                {acts.map((c) => (
+                  <div key={c.key} className="flex flex-wrap justify-end gap-2 pt-1 lg:hidden">
+                    {formatDefaultCell(row, c)}
+                  </div>
+                ))}
+              </div>
+            )
+          })
+        ) : (
+          <div className="px-4 py-12 text-center">
+            <p className="text-sm font-semibold text-gray-600">Tidak ada data ditemukan</p>
+            <p className="mt-1 text-xs text-gray-400">
+              {search ? 'Coba ubah kata kunci pencarian atau filter Anda.' : 'Belum ada data yang tercatat pada tabel ini.'}
+            </p>
+          </div>
+        )}
+      </div>
+
       {/* Table Body */}
-      <div className="overflow-x-auto">
-        <table className="min-w-full text-left text-sm">
+      <div ref={wrapRef} className={`relative hidden xl:block ${tooWide ? 'h-0 overflow-hidden' : 'overflow-x-auto'}`} aria-hidden={tooWide || undefined}>
+        <table ref={tableRef} className={`min-w-full text-left text-sm ${tooWide ? 'invisible absolute left-0 top-0' : ''}`}>
           <thead className="border-b border-gray-200 bg-gray-50/90 text-xs font-semibold uppercase tracking-wider text-gray-600">
-            <tr>
-              <th className="w-14 px-4 py-3.5 text-center">No</th>
+            <tr className="bg-gray-50">
+              <th className="w-14 whitespace-nowrap px-4 py-3.5 text-center">No</th>
               {columns.map((c) => (
                 <th
                   key={c.key}
-                  className="px-4 py-3.5"
+                  className={`whitespace-nowrap px-3 py-3.5 2xl:px-4 ${isActionCol(c.key) ? pinned : ''}`}
                   aria-sort={sk === c.key ? (sd === 'asc' ? 'ascending' : 'descending') : undefined}
                 >
                   {c.sortable ? (
                     <button
                       type="button"
                       onClick={() => toggleSort(c.key)}
-                      className="inline-flex items-center gap-1.5 hover:text-gray-900 transition-colors cursor-pointer"
+                      className="inline-flex cursor-pointer items-center gap-1.5 uppercase tracking-wider transition-colors hover:text-gray-900"
                     >
                       <span>{c.header}</span>
                       {sk === c.key ? (
@@ -171,12 +249,12 @@ export function DataTable<T extends object>({
           <tbody className="divide-y divide-gray-200">
             {loading && !res?.data.length ? (
               Array.from({ length: 5 }).map((_, idx) => (
-                <tr key={`skel-${idx}`} className="animate-pulse">
+                <tr key={`skel-${idx}`} className="animate-pulse bg-white">
                   <td className="px-4 py-3.5 text-center">
                     <div className="mx-auto h-4 w-6 rounded bg-gray-200" />
                   </td>
                   {columns.map((c) => (
-                    <td key={c.key} className="px-4 py-3.5">
+                    <td key={c.key} className={`px-4 py-3.5 ${isActionCol(c.key) ? pinned : ''}`}>
                       <div className="h-4 w-28 rounded bg-gray-200" />
                     </td>
                   ))}
@@ -186,14 +264,14 @@ export function DataTable<T extends object>({
               res.data.map((row, idx) => (
                 <tr
                   key={(row as any).id ?? (row as any).key ?? idx}
-                  className="odd:bg-white even:bg-gray-50/50 hover:bg-brand-50/30 transition-colors"
+                  className="bg-white transition-colors hover:bg-gray-50"
                 >
                   <td className="px-4 py-3.5 text-center text-xs font-medium text-gray-500">
                     {(page - 1) * pageSize + idx + 1}
                   </td>
                   {columns.map((c) => (
-                    <td key={c.key} className="px-4 py-3.5 text-gray-800">
-                      {formatDefaultCell(row, c)}
+                    <td key={c.key} className={`whitespace-nowrap px-3 py-3 text-gray-800 2xl:px-4 ${isActionCol(c.key) ? pinned : ''}`}>
+                      <Cell>{formatDefaultCell(row, c)}</Cell>
                     </td>
                   ))}
                 </tr>

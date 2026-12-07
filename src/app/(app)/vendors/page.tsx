@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import { Eye, FileCheck2, Pencil, Plus } from 'lucide-react'
 import { DataTable } from '@/components/data-table'
-import { Badge, Button, ErrorText, PageHeader, Select } from '@/components/ui'
+import { Badge, Button, ErrorText, PageHeader, Select, statusLabel } from '@/components/ui'
 import { post } from '@/lib/api'
 import { useList } from '@/lib/use-list'
 
@@ -139,7 +139,7 @@ export default function VendorsPage() {
             <option value="">All Statuses</option>
             {['ACTIVE', 'INACTIVE', 'ON_HOLD', 'BLACKLISTED'].map((s) => (
               <option key={s} value={s}>
-                {s}
+                {statusLabel(s)}
               </option>
             ))}
           </Select>

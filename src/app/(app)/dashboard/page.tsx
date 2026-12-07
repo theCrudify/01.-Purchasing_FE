@@ -148,16 +148,16 @@ export default function Dashboard() {
       <ErrorText error={error} />
 
       {/* 4 Uniform Metric Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Link
           href="/approvals"
-          className="group rounded-xl border border-gray-200 bg-white p-5 shadow-theme-xs hover:border-brand-300 transition-colors"
+          className="group rounded-xl border border-gray-200 bg-white p-4 sm:p-5 shadow-theme-xs hover:border-brand-300 transition-colors"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+            <span className="text-[10px] font-semibold uppercase leading-tight tracking-wider text-gray-500 sm:text-[11px]">
               Pending My Approval
             </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-gray-50 text-gray-700 group-hover:border-brand-200 group-hover:bg-brand-50 group-hover:text-brand-600 transition-colors">
+            <div className="hidden sm:flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-gray-50 text-gray-700 group-hover:border-brand-200 group-hover:bg-brand-50 group-hover:text-brand-600 transition-colors">
               <Clock className="h-4 w-4" />
             </div>
           </div>
@@ -168,12 +168,12 @@ export default function Dashboard() {
           </p>
         </Link>
 
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-theme-xs">
+        <div className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5 shadow-theme-xs">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+            <span className="text-[10px] font-semibold uppercase leading-tight tracking-wider text-gray-500 sm:text-[11px]">
               My Total Documents
             </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-gray-50 text-gray-700">
+            <div className="hidden sm:flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-gray-50 text-gray-700">
               <FileText className="h-4 w-4" />
             </div>
           </div>
@@ -184,12 +184,12 @@ export default function Dashboard() {
           <StatusBar className="mt-3 h-1.5" counts={{ draft: draftMyDocs, pending: pendingMyDocs, approved: approvedDocs }} />
         </div>
 
-        <div className="rounded-xl border border-gray-200 bg-white p-5 shadow-theme-xs">
+        <div className="rounded-xl border border-gray-200 bg-white p-4 sm:p-5 shadow-theme-xs">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+            <span className="text-[10px] font-semibold uppercase leading-tight tracking-wider text-gray-500 sm:text-[11px]">
               Approved Documents
             </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-gray-50 text-gray-700">
+            <div className="hidden sm:flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-gray-50 text-gray-700">
               <CheckCircle2 className="h-4 w-4" />
             </div>
           </div>
@@ -201,13 +201,13 @@ export default function Dashboard() {
 
         <Link
           href="/notifications"
-          className="group rounded-xl border border-gray-200 bg-white p-5 shadow-theme-xs hover:border-brand-300 transition-colors"
+          className="group rounded-xl border border-gray-200 bg-white p-4 sm:p-5 shadow-theme-xs hover:border-brand-300 transition-colors"
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-500">
+            <span className="text-[10px] font-semibold uppercase leading-tight tracking-wider text-gray-500 sm:text-[11px]">
               Unread Notifications
             </span>
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-gray-50 text-gray-700 group-hover:border-brand-200 group-hover:bg-brand-50 group-hover:text-brand-600 transition-colors">
+            <div className="hidden sm:flex h-9 w-9 items-center justify-center rounded-lg border border-gray-200 bg-gray-50 text-gray-700 group-hover:border-brand-200 group-hover:bg-brand-50 group-hover:text-brand-600 transition-colors">
               <Bell className="h-4 w-4" />
             </div>
           </div>
@@ -227,7 +227,9 @@ export default function Dashboard() {
             desc="Jumlah dokumen per bulan (tanggal dokumen), 6 bulan terakhir, menurut tahap persetujuan."
             actions={<Legend />}
           >
-            {d ? <MonthlyBars data={d.monthly ?? []} /> : <div className="h-56 animate-pulse rounded-lg bg-gray-50" />}
+            {!d ? <div className="h-56 animate-pulse rounded-lg bg-gray-50" />
+              : d.monthly?.length ? <MonthlyBars data={d.monthly} />
+              : <div className="flex h-56 items-center justify-center rounded-lg border border-dashed border-gray-200 text-sm text-gray-500">Belum ada data tren untuk ditampilkan.</div>}
           </Card>
 
           <Card
@@ -242,13 +244,13 @@ export default function Dashboard() {
           >
             <div className="overflow-x-auto">
               <table className="min-w-full text-left text-sm">
-                <thead className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wider text-gray-500">
+                <thead className={`${tasks.length === 0 ? "hidden " : ""}border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wider text-gray-500`}>
                   <tr>
                     <th className="px-5 py-3">Document</th>
-                    <th className="px-4 py-3">Title</th>
-                    <th className="px-4 py-3">Requester</th>
-                    <th className="px-4 py-3">Step</th>
-                    <th className="px-4 py-3 text-right">Amount</th>
+                    <th className="hidden px-4 py-3 md:table-cell">Title</th>
+                    <th className="hidden px-4 py-3 2xl:table-cell">Requester</th>
+                    <th className="hidden px-4 py-3 2xl:table-cell">Step</th>
+                    <th className="hidden px-4 py-3 text-right md:table-cell">Amount</th>
                     <th className="px-5 py-3 text-right">Action</th>
                   </tr>
                 </thead>
@@ -262,19 +264,23 @@ export default function Dashboard() {
                   ) : (
                     tasks.map((t) => (
                       <tr key={t.id} className="hover:bg-gray-50 transition-colors">
-                        <td className="px-5 py-3 whitespace-nowrap">
-                          <span className="mr-2 rounded border border-gray-200 bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-gray-700">
-                            {t.docType}
+                        <td className="px-5 py-3">
+                          <span className="whitespace-nowrap">
+                            <span className="mr-2 rounded border border-gray-200 bg-gray-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-gray-700">
+                              {t.docType}
+                            </span>
+                            <span className="font-semibold text-gray-900">{t.docNo}</span>
                           </span>
-                          <span className="font-semibold text-gray-900">{t.docNo}</span>
+                          <span className="mt-1 block text-xs text-gray-600 md:hidden">{t.title}</span>
+                          <span className="block text-xs text-gray-500 2xl:hidden">{t.ownerName} · {t.stepName}<span className="md:hidden"> · <span className="font-semibold tabular-nums text-gray-900">{fmtMoney(t.totalAmount, t.currencyCode)}</span></span></span>
                         </td>
-                        <td className="max-w-[200px] truncate px-4 py-3 text-gray-700">{t.title}</td>
-                        <td className="px-4 py-3 text-xs text-gray-600 whitespace-nowrap">{t.ownerName}</td>
-                        <td className="px-4 py-3 whitespace-nowrap">
+                        <td className="hidden max-w-[200px] truncate px-4 py-3 text-gray-700 md:table-cell">{t.title}</td>
+                        <td className="hidden px-4 py-3 text-xs text-gray-600 whitespace-nowrap 2xl:table-cell">{t.ownerName}</td>
+                        <td className="hidden px-4 py-3 whitespace-nowrap 2xl:table-cell">
                           <Badge value="PENDING" />
                           <span className="ml-1.5 text-xs text-gray-600">{t.stepName}</span>
                         </td>
-                        <td className="px-4 py-3 text-right text-xs font-semibold tabular-nums text-gray-900 whitespace-nowrap">
+                        <td className="hidden px-4 py-3 text-right text-xs font-semibold tabular-nums text-gray-900 whitespace-nowrap md:table-cell">
                           {fmtMoney(t.totalAmount, t.currencyCode)}
                         </td>
                         <td className="px-5 py-3 text-right">
@@ -314,32 +320,32 @@ export default function Dashboard() {
               <table className="min-w-full text-left text-sm">
                 <thead className="border-b border-gray-200 bg-gray-50 text-xs font-semibold uppercase tracking-wider text-gray-500">
                   <tr>
-                    <th className="px-5 py-3">Code</th>
-                    <th className="px-4 py-3">Document Type</th>
-                    <th className="px-4 py-3 text-center">Draft / Returned</th>
-                    <th className="px-4 py-3 text-center">Pending</th>
-                    <th className="px-4 py-3 text-center">Approved / Issued</th>
-                    <th className="hidden px-4 py-3 xl:table-cell">Progress</th>
+                    <th className="hidden px-5 py-3 sm:table-cell">Code</th>
+                    <th className="px-5 py-3 sm:px-4">Document Type</th>
+                    <th className="hidden px-4 py-3 text-center sm:table-cell">Draft / Returned</th>
+                    <th className="hidden px-4 py-3 text-center sm:table-cell">Pending</th>
+                    <th className="hidden px-4 py-3 text-center sm:table-cell">Approved / Issued</th>
+                    <th className="px-4 py-3 sm:hidden xl:table-cell">Progress</th>
                     <th className="px-5 py-3 text-right">Total</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
                   {visibleSummary.map((dt) => (
                     <tr key={dt.code} className="hover:bg-gray-50 transition-colors">
-                      <td className="px-5 py-3">
+                      <td className="hidden px-5 py-3 sm:table-cell">
                         <span className="inline-flex items-center rounded border border-gray-200 bg-gray-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-gray-800">
                           {dt.code}
                         </span>
                       </td>
-                      <td className="px-4 py-3 font-medium text-gray-800">
+                      <td className="px-5 py-3 font-medium text-gray-800 sm:px-4">
                         <Link href={dt.href} className="hover:text-brand-600 hover:underline">
                           {dt.name}
                         </Link>
                       </td>
-                      <td className="px-4 py-3 text-center text-xs font-medium tabular-nums text-gray-600">{dt.draft}</td>
-                      <td className="px-4 py-3 text-center text-xs font-medium tabular-nums text-gray-600">{dt.pending}</td>
-                      <td className="px-4 py-3 text-center text-xs font-medium tabular-nums text-gray-600">{dt.approved}</td>
-                      <td className="hidden w-28 px-4 py-3 xl:table-cell"><StatusBar counts={dt} /></td>
+                      <td className="hidden px-4 py-3 text-center text-xs font-medium tabular-nums text-gray-600 sm:table-cell">{dt.draft}</td>
+                      <td className="hidden px-4 py-3 text-center text-xs font-medium tabular-nums text-gray-600 sm:table-cell">{dt.pending}</td>
+                      <td className="hidden px-4 py-3 text-center text-xs font-medium tabular-nums text-gray-600 sm:table-cell">{dt.approved}</td>
+                      <td className="w-28 px-4 py-3 sm:hidden xl:table-cell"><StatusBar counts={dt} /></td>
                       <td className="px-5 py-3 text-right font-semibold tabular-nums text-gray-900">{dt.total}</td>
                     </tr>
                   ))}

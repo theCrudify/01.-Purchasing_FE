@@ -55,7 +55,7 @@ export const Input = ({ className, ...p }: InputHTMLAttributes<HTMLInputElement>
   <input
     {...p}
     className={cx(
-      'h-[38px] w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 shadow-theme-xs transition-all focus:border-brand-500 focus:outline-none focus:ring-3 focus:ring-brand-500/15 disabled:bg-gray-100 disabled:text-gray-500',
+      'h-[38px] w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 shadow-theme-xs transition-all focus:border-brand-500 focus:outline-none focus:ring-3 focus:ring-brand-500/15 disabled:bg-gray-50 disabled:text-gray-800 disabled:placeholder:text-transparent',
       className
     )}
   />
@@ -65,7 +65,7 @@ export const Textarea = ({ className, ...p }: TextareaHTMLAttributes<HTMLTextAre
   <textarea
     {...p}
     className={cx(
-      'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 shadow-theme-xs transition-all focus:border-brand-500 focus:outline-none focus:ring-3 focus:ring-brand-500/15 disabled:bg-gray-100 disabled:text-gray-500',
+      'w-full rounded-lg border disabled:resize-none border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 placeholder:text-gray-400 shadow-theme-xs transition-all focus:border-brand-500 focus:outline-none focus:ring-3 focus:ring-brand-500/15 disabled:bg-gray-50 disabled:text-gray-800 disabled:placeholder:text-transparent',
       className
     )}
   />
@@ -75,7 +75,7 @@ export const Select = ({ className, ...p }: SelectHTMLAttributes<HTMLSelectEleme
   <select
     {...p}
     className={cx(
-      'h-[38px] w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-theme-xs transition-all focus:border-brand-500 focus:outline-none focus:ring-3 focus:ring-brand-500/15 disabled:bg-gray-100 disabled:text-gray-500 cursor-pointer',
+      'h-[38px] w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 shadow-theme-xs transition-all focus:border-brand-500 focus:outline-none focus:ring-3 focus:ring-brand-500/15 disabled:bg-gray-50 disabled:text-gray-800 disabled:cursor-default disabled:appearance-none disabled:opacity-100 cursor-pointer',
       className
     )}
   />
@@ -265,6 +265,9 @@ const BADGE_MAP: Record<string, keyof typeof TONE> = {
   WITHDRAWN: 'neutral',
   SUPERSEDED: 'neutral',
 }
+
+/** PENDING_APPROVAL → Pending Approval, for filters and plain text. */
+export const statusLabel = (v: string) => v.toLowerCase().replace(/(^|_)(\w)/g, (_, sep, c) => (sep ? ' ' : '') + c.toUpperCase())
 
 export const Badge = ({ value }: { value: string | null | undefined }) => {
   if (!value) return null

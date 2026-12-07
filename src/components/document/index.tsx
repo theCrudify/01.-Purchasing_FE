@@ -197,11 +197,11 @@ export function ApprovalPanel({ doc, onDone }: { doc: DocView; onDone: () => voi
                 <table className="min-w-full text-left text-sm">
                   <thead className="border-b border-gray-100 bg-white text-xs font-semibold uppercase text-gray-400">
                     <tr>
-                      <th className="px-4 py-2.5">Step</th>
-                      <th className="px-4 py-2.5">Approver</th>
-                      <th className="px-4 py-2.5">Status</th>
-                      <th className="px-4 py-2.5">Waktu Keputusan</th>
-                      <th className="px-4 py-2.5">Catatan</th>
+                      <th className="px-3 py-2.5 sm:px-4">Step</th>
+                      <th className="px-3 py-2.5 sm:px-4">Approver</th>
+                      <th className="px-3 py-2.5 sm:px-4">Status</th>
+                      <th className="hidden px-3 py-2.5 sm:px-4 md:table-cell">Waktu Keputusan</th>
+                      <th className="hidden px-3 py-2.5 sm:px-4 md:table-cell">Catatan</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-gray-100">
@@ -209,22 +209,24 @@ export function ApprovalPanel({ doc, onDone }: { doc: DocView; onDone: () => voi
                       .filter((a) => a.roundNo === r)
                       .map((a) => (
                         <tr key={a.taskId} className="hover:bg-gray-50/70">
-                          <td className="px-4 py-3 font-medium text-gray-700">
+                          <td className="px-3 py-3 sm:px-4 font-medium text-gray-700">
                             {a.stepNo}. {a.stepName}
                           </td>
-                          <td className="px-4 py-3 text-gray-900">
+                          <td className="px-3 py-3 sm:px-4 text-gray-900">
                             <span className="font-medium">{a.assigneeName}</span>
                             {a.actedByName && a.actedByName !== a.assigneeName && (
                               <span className="ml-1 text-xs text-gray-500">
                                 (diwakili oleh {a.actedByName}, {a.actingAs?.toLowerCase()})
                               </span>
                             )}
+                            {a.actedAt && <span className="mt-0.5 block text-xs text-gray-500 md:hidden">{fmtDateTime(a.actedAt)}</span>}
+                            {a.remarks && <span className="mt-0.5 block text-xs text-gray-700 md:hidden">“{a.remarks}”</span>}
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-3 py-3 sm:px-4">
                             <Badge value={a.status} />
                           </td>
-                          <td className="px-4 py-3 text-xs text-gray-500">{fmtDateTime(a.actedAt) || '—'}</td>
-                          <td className="px-4 py-3 text-xs text-gray-700">{a.remarks || '—'}</td>
+                          <td className="hidden px-3 py-3 sm:px-4 text-xs text-gray-500 md:table-cell">{fmtDateTime(a.actedAt) || '—'}</td>
+                          <td className="hidden px-3 py-3 sm:px-4 text-xs text-gray-700 md:table-cell">{a.remarks || '—'}</td>
                         </tr>
                       ))}
                   </tbody>
@@ -676,6 +678,9 @@ export type LineCol<L> = {
   render: (row: L, set: (patch: Partial<L>) => void, i: number) => ReactNode
 }
 
+// free-text columns keep a full row on phones; numbers and codes sit two per row
+const WIDE = /desc|item|spec|remark|catatan|keterangan|account|akun|nama|name|purpose|reason/i
+
 export function LinesEditor<L extends Record<string, any>>({
   lines,
   onChange,
@@ -693,9 +698,42 @@ export function LinesEditor<L extends Record<string, any>>({
 }) {
   const set = (i: number) => (patch: Partial<L>) =>
     onChange(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)))
+  const remove = (i: number) => onChange(lines.filter((_, j) => j !== i))
   return (
-    <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white shadow-theme-xs">
-      <table className="w-full text-sm">
+    <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-theme-xs">
+      {/* below xl: one card per line, every column labelled, so inputs keep a usable width on phones and tablets */}
+      <div className="divide-y divide-gray-100 xl:hidden">
+        {lines.length === 0 && <p className="px-4 py-6 text-center text-xs text-gray-400">Belum ada baris item.</p>}
+        {lines.map((l, i) => (
+          <div key={i} className="space-y-3 p-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Baris {i + 1}</span>
+              {!readOnly && (
+                <button type="button" aria-label={`Remove line ${i + 1}`} className="rounded-lg px-2 py-1 text-xs font-semibold text-error-600 hover:bg-error-50" onClick={() => remove(i)}>
+                  Hapus
+                </button>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+              {columns.map((c, ci) => (
+                <div key={c.key} className={`min-w-0 ${ci === 0 ? 'col-span-2 lg:col-span-3' : WIDE.test(c.header) ? 'col-span-2 lg:col-span-1' : ''}`}>
+                  <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500">{c.header}</p>
+                  {c.render(l, set(i), i)}
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+        {footer && (
+          <div className="overflow-x-auto bg-gray-50">
+            <table className="w-full text-sm">
+              <tfoot>{footer}</tfoot>
+            </table>
+          </div>
+        )}
+      </div>
+      <div className="hidden overflow-x-auto xl:block">
+      <table className="w-full text-sm" style={{ minWidth: columns.length * 115 }}>
         <thead className="border-b border-gray-200 bg-gray-50 text-left text-xs font-semibold uppercase text-gray-500">
           <tr>
             <th className="w-10 px-3 py-2.5 text-center">#</th>
@@ -722,7 +760,7 @@ export function LinesEditor<L extends Record<string, any>>({
                     type="button"
                     aria-label={`Remove line ${i + 1}`}
                     className="rounded-lg p-1 text-error-600 hover:bg-error-50"
-                    onClick={() => onChange(lines.filter((_, j) => j !== i))}
+                    onClick={() => remove(i)}
                   >
                     ✕
                   </button>
@@ -733,6 +771,7 @@ export function LinesEditor<L extends Record<string, any>>({
         </tbody>
         {footer && <tfoot className="border-t border-gray-200 bg-gray-50">{footer}</tfoot>}
       </table>
+      </div>
       {!readOnly && (
         <div className="border-t border-gray-100 bg-gray-50/40 p-3">
           <Button variant="secondary" onClick={() => onChange([...lines, newLine()])}>
